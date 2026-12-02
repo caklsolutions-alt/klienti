@@ -26,6 +26,7 @@ except Exception as e:
     print('WEB: měření nevrátilo data (' + type(e).__name__ + ') – web v CRM beze změny'); sys.exit(0)
 crm['web'] = w; ws['state'] = 'ok'; crm['webStats'] = ws
 json.dump(crm, open(crm_f, 'w'), ensure_ascii=False, indent=1)
+import datetime
 d = {x['d']: x for x in w['days']}
-last = sorted(d)[-2] if len(d) > 1 else (sorted(d)[-1] if d else None)
-print('WEB OK', w['at'], '| dní:', len(w['days']), '| předposlední den', last, (d[last]['v'] if last else 0), 'návštěv')
+y = (datetime.date.fromisoformat(w['at'][:10]) - datetime.timedelta(days=1)).isoformat()
+print('WEB OK – data k', w['at'][:16].replace('T', ' '), '| včera', (d.get(y) or {}).get('v', 0), 'návštěv,', (d.get(y) or {}).get('pv', 0), 'zobrazení stránek')
