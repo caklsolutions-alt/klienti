@@ -72,7 +72,9 @@ if wa and re.fullmatch(r'[a-z0-9-]+', wa.get('slug', '')) and os.path.exists(os.
             if not isinstance(ed, dict): ed = {}
         except Exception: ed = {}
     import datetime
-    blob = dict(crm); blob['_edits'] = ed; blob['_stamp'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    blob = dict(crm)
+    if isinstance(blob.get('webStats'), dict): blob['webStats'] = {k2: v for k2, v in blob['webStats'].items() if k2 != 'key'}  # klíč k měření webu jen v CRM
+    blob['_edits'] = ed; blob['_stamp'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     open(os.path.join(ad, 'data.enc'), 'wb').write(enc(k, json.dumps(blob, ensure_ascii=False).encode()))
     zslugs = [c['web']['slug'] for c in crm['clients'] if c.get('web')]
     for c in crm['clients']:
