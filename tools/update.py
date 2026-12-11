@@ -52,6 +52,17 @@ def place_thumbs(items, d, k):
             os.makedirs(os.path.join(d, 'thumbs'), exist_ok=True)
             open(out, 'wb').write(b if pub else enc(k, b))
         it['thumb'] = rel
+def place_pic(c, d):
+    # profilovka klienta (obrázek ze sítí, veřejný) – avatars/<id>.webp v každé složce, kde se klient zobrazuje
+    p = c.get('pic')
+    if not p: return
+    if not isinstance(p, str) or not re.fullmatch(r'avatars/[a-z0-9_-]+\.webp', p): c.pop('pic', None); return
+    out = os.path.join(d, p)
+    if not os.path.exists(out):
+        src = [os.path.join(x, p) for x in KEYS if os.path.exists(os.path.join(x, p))]
+        if thumbs and os.path.exists(os.path.join(thumbs, os.path.basename(p))): src.insert(0, os.path.join(thumbs, os.path.basename(p)))
+        if not src: c.pop('pic', None); return
+        os.makedirs(os.path.dirname(out), exist_ok=True); shutil.copy(src[0], out)
 
 for c in crm['clients']:
     w = c.get('web')
@@ -72,6 +83,9 @@ for c in crm['clients']:
     d = json.load(open(src))
     assert [x['id'] for x in d['clients']] == [c['id']], 'zóna smí obsahovat jen svého klienta'
     for f in ('web', 'zoneUrl', 'zoneUrlClaude', 'refBy', 'refActive', 'refEnd', 'statsMc'): d['clients'][0].pop(f, None)
+    for f in ('pic', 'vy'):  # z CRM (kontrola je do dat zóny dávat nemusí)
+        if c.get(f) is not None: d['clients'][0][f] = c[f]
+    place_pic(d['clients'][0], zd)
     place_thumbs(d['clients'][0].get('items', []), zd, k)
     open(os.path.join(zd, 'data.enc'), 'wb').write(enc(k, json.dumps(d, ensure_ascii=False).encode()))
     st = d['clients'][0].get('strategy')
@@ -110,7 +124,7 @@ if wa and re.fullmatch(r'[a-z0-9-]+', wa.get('slug', '')) and os.path.exists(os.
     import copy
     blob = copy.deepcopy(crm)
     if isinstance(blob.get('webStats'), dict): blob['webStats'] = {k2: v for k2, v in blob['webStats'].items() if k2 not in ('key', 'priv')}  # klíč k měření webu jen v CRM
-    for c in blob['clients']: place_thumbs(c.get('items', []), ad, k)
+    for c in blob['clients']: place_pic(c, ad); place_thumbs(c.get('items', []), ad, k)
     blob['_edits'] = ed; blob['_stamp'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     open(os.path.join(ad, 'data.enc'), 'wb').write(enc(k, json.dumps(blob, ensure_ascii=False).encode()))
     done.append(wa['slug'] + ' (appka)')
