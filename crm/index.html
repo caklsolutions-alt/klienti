@@ -366,6 +366,12 @@ body.zone .side{display:none}
 .zshoot{border-color:color-mix(in srgb,var(--pri) 35%,var(--line))}.zshoot.ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}
 .zsd{display:flex;gap:16px;align-items:center;margin-top:14px}.zst{font-size:22px;font-weight:800;letter-spacing:-.02em}
 .zshoot .okb .btn{flex:1;justify-content:center}.btn .waico{margin-right:8px}.btn.sm.soft .waico:only-child{margin:0}
+/* rychlý přepínač světlý / tmavý */
+.thb{width:36px;height:36px;border-radius:50%;display:inline-grid;place-items:center;flex:none;padding:0;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:transform .2s var(--ease),background .2s}
+.thb svg{width:18px;height:18px;display:block}.thb:active{transform:scale(.9)}.thb:hover{background:var(--card2)}
+.suser .thb,.zhd .thb{background:rgb(255 255 255/.12);border-color:rgb(255 255 255/.2);color:#fff}.suser .thb{margin-left:auto}.suser .thb:hover,.zhd .thb:hover{background:rgb(255 255 255/.2)}
+.top .thb{margin-left:2px}
+.thx,.thx *,.thx *::before,.thx *::after{transition:background-color .4s ease,color .4s ease,border-color .4s ease,fill .4s ease,stroke .4s ease!important}
 /* vrstevnice v pozadí (tmavý režim) – jako na sebastiancakl.cz */
 .topo{display:none;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .topo svg{position:absolute;inset:-4%;width:108%;height:108%}
@@ -571,7 +577,9 @@ const MOUT='<svg class="mo" viewBox="0 0 100 83.5" aria-hidden="true"><path d="'
 const THK='sc-theme';
 const themeGet=()=>{try{return localStorage.getItem(THK)||'auto'}catch(e){return'auto'}};
 function applyTheme(){const t=themeGet();if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t)}
-function setTheme(t){try{localStorage.setItem(THK,t)}catch(e){}applyTheme()}
+function setTheme(t){const h=document.documentElement;h.classList.add('thx');clearTimeout(setTheme.t);setTheme.t=setTimeout(()=>h.classList.remove('thx'),500);try{localStorage.setItem(THK,t)}catch(e){}applyTheme()}
+const effTheme=()=>{const t=themeGet();return t==='auto'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):t};
+const themeBtn=()=>{const dk=effTheme()==='dark',l=dk?'Přepnout na světlý režim':'Přepnout na tmavý režim';return'<button type="button" class="thb" data-thq="1" aria-label="'+l+'" title="'+l+'">'+(dk?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.1M12 19.3v2.1M4.7 4.7l1.5 1.5M17.8 17.8l1.5 1.5M2.6 12h2.1M19.3 12h2.1M4.7 19.3l1.5-1.5M17.8 6.2l1.5-1.5"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8z"/></svg>')+'</button>'};
 const themeSeg=()=>{const t=themeGet();return'<div class="seg" role="tablist" aria-label="Vzhled">'+[['light','Světlý'],['dark','Tmavý'],['auto','Podle systému']].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(t===k)+'" data-theme="'+k+'">'+l+'</button>').join('')+'</div>'};
 const themeCard=(client)=>'<div class="card"><div class="ch"><div><h2>Vzhled</h2><p class="t2">'+(client?'Tmavý režim šetří oči večer. Platí pro tohle zařízení.':'Světlý nebo tmavý režim. Platí pro tohle zařízení.')+'</p></div></div>'+themeSeg()+'</div>';
 /* čísla a sítě */
@@ -1049,7 +1057,7 @@ function calSection(c,p,sh){const ev=calEvents(c,p,sh),by={};ev.forEach((e,ix)=>
   '<div class="kalf"><div class="klg"><span><i class="done"></i>Vyšlo</span><span><i class="plan"></i>V plánu</span><span><i class="shoot"></i>Natáčení</span></div>'+(sh?'<div class="knext">Další natáčení: <b>'+DNL[sh.date.getDay()]+' '+ds(sh.date)+'</b> · '+(sh.status==='ok'?'domluveno':'předběžně')+'</div>':'')+'</div><p class="hint khd" style="margin-top:8px">Najeď na příspěvek a uvidíš detail, kliknutím ho zvětšíš.</p><p class="hint khm" style="margin-top:8px">Ťukni na den a pak na příspěvek, zvětší se i s odkazy.</p></section>'}
 /* ---------- client zone ---------- */
 let ztab='plan',zm='';
-function zoneHead(c){const st=c.stats,m=st&&st.monthName?st.monthName:MN[TODAY.getMonth()];return MOUT+'<div class="in"><svg class="mki" viewBox="0 0 274.5 229.5" aria-hidden="true"><use href="#mk"/></svg><div class="zt"><b>'+esc(c.name)+'</b><span>Klientská zóna · '+esc(m)+' '+TODAY.getFullYear()+'</span></div>'+avatar(c)+'</div>'}
+function zoneHead(c){const st=c.stats,m=st&&st.monthName?st.monthName:MN[TODAY.getMonth()];return MOUT+'<div class="in"><svg class="mki" viewBox="0 0 274.5 229.5" aria-hidden="true"><use href="#mk"/></svg><div class="zt"><b>'+esc(c.name)+'</b><span>Klientská zóna · '+esc(m)+' '+TODAY.getFullYear()+'</span></div>'+themeBtn()+avatar(c)+'</div>'}
 const zoneNav=()=>ZNAV.map(([k,l,i])=>'<button data-ztab="'+k+'"'+(ztab===k?' aria-current="page"':'')+'>'+ico(i,2)+l+'</button>').join('');
 function monthArch(c){const by={};c.items.filter(i=>i.s==='vydano'&&i.date).forEach(i=>{const m=String(i.date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(m))return;const o=by[m]=by[m]||{m,n:0,v:0,nets:{},its:[]};o.n++;o.its.push(i);Object.entries(i.views||{}).forEach(([k,v])=>{if(k==='igRaw'||v==null||!NETNAME[k])return;const kk=NK(k);o.nets[kk]=(o.nets[kk]||0)+v;o.v+=v})});return Object.values(by).sort((a,b)=>b.m.localeCompare(a.m))}
 const mName=m=>cap1(MN[+m.slice(5,7)-1])+' '+m.slice(0,4);
@@ -1128,13 +1136,13 @@ function countUp(root){if(matchMedia('(prefers-reduced-motion:reduce)').matches)
 function afterRender(){const root=document.getElementById('root');if(!FRESH)return;FRESH=false;root.classList.remove('fresh');void root.offsetWidth;root.classList.add('fresh');clearTimeout(afterRender.t);afterRender.t=setTimeout(()=>root.classList.remove('fresh'),1200);
   [...root.querySelectorAll('.card,.head,.kstrip,.pill-tabs,.zsec,.zbar,.znav,.ekpis')].slice(0,18).forEach((el,i)=>el.style.animationDelay=(i*35)+'ms');countUp(root)}
 function sideHtml(cur){const n=clients().length,w=ckWarn().length;
-  return MOUT+'<button class="sl" data-go="prehled" aria-label="Přehled"><svg class="mki" viewBox="0 0 274.5 229.5" aria-hidden="true"><use href="#mk"/></svg><span class="swm">SEBASTIAN<b>CAKL</b></span></button><nav aria-label="Hlavní">'+NAV.map(([k,l])=>'<button class="nv" data-go="'+k+'"'+(cur===k?' aria-current="page"':'')+'>'+ico(k,cur===k?2:1.8)+l+(k==='klienti'?'<span class="bd">'+n+'</span>':'')+'</button>').join('')+'</nav><div class="sbot"><div class="sbox"><b><span class="dot"'+(syncMode==='db'||syncMode==='web'||RO?'':' style="background:var(--faint)"')+'></span>Kontrola proběhla '+checkAt()+'</b><span>'+(w?w+' k pozornosti':'Vše sedí')+' · další v '+nextCheck()+'</span></div>'+(RO?'<a class="roedit" href="'+esc(RO.crm)+'" target="_blank" rel="noopener">Upravit v CRM</a>':'')+'<div class="suser"><span class="av">SC</span><div><b>Sebik</b><br><span>'+(RO?'Appka · jen kontrola':'Admin')+'</span></div></div></div>'}
+  return MOUT+'<button class="sl" data-go="prehled" aria-label="Přehled"><svg class="mki" viewBox="0 0 274.5 229.5" aria-hidden="true"><use href="#mk"/></svg><span class="swm">SEBASTIAN<b>CAKL</b></span></button><nav aria-label="Hlavní">'+NAV.map(([k,l])=>'<button class="nv" data-go="'+k+'"'+(cur===k?' aria-current="page"':'')+'>'+ico(k,cur===k?2:1.8)+l+(k==='klienti'?'<span class="bd">'+n+'</span>':'')+'</button>').join('')+'</nav><div class="sbot"><div class="sbox"><b><span class="dot"'+(syncMode==='db'||syncMode==='web'||RO?'':' style="background:var(--faint)"')+'></span>Kontrola proběhla '+checkAt()+'</b><span>'+(w?w+' k pozornosti':'Vše sedí')+' · další v '+nextCheck()+'</span></div>'+(RO?'<a class="roedit" href="'+esc(RO.crm)+'" target="_blank" rel="noopener">Upravit v CRM</a>':'')+'<div class="suser"><span class="av">SC</span><div><b>Sebik</b><br><span>'+(RO?'Appka · jen kontrola':'Admin')+'</span></div>'+themeBtn()+'</div></div>'}
 function openVic(){const sh=document.getElementById('sheet');sh.className='sheet sm';sh.innerHTML='<div class="row between"><h2>Víc</h2><button class="btn sm" id="close">Zavřít</button></div><div class="vmenu">'+[['zasobnik','Zásobník'],['site','Sociální sítě'],['web','Návštěvnost webu'],['nastaveni','Nastavení']].map(([k,l])=>'<button data-go="'+k+'">'+ico(k,1.9)+l+'</button>').join('')+'</div><div style="margin-top:16px"><div class="lbl" style="margin-bottom:8px">Vzhled</div>'+themeSeg()+'</div>';document.getElementById('ov').classList.add('on')}
 function render(){if(!D)return;const client=D.mode==='client',top=document.getElementById('topbar'),tb=document.getElementById('tabbar'),side=document.getElementById('side'),root=document.getElementById('root');
   if(client){const c=D.clients[0];document.body.classList.add('zone');top.parentNode.className='zhd';top.className='';top.innerHTML=zoneHead(c);tb.className='znav fixed';tb.innerHTML=zoneNav();root.innerHTML=vZona(c.id)}
   else{const cur=view.startsWith('zona')?'klienti':view,mcur=['prehled','klienti','natoceni','faktury'].includes(cur)?cur:'vic';
     side.innerHTML=sideHtml(cur);
-    top.innerHTML=logo(true)+'<span class="sync"><span class="dot"'+(syncMode==='db'||syncMode==='web'?'':' style="background:var(--faint)"')+'></span><span class="lbl">'+(RO?checkAt():'Zkontrolováno '+checkAt())+'</span>'+(RO?'<a class="roedit" href="'+esc(RO.crm)+'" target="_blank" rel="noopener">Upravit</a>':'')+'</span>';
+    top.innerHTML=logo(true)+'<span class="sync"><span class="dot"'+(syncMode==='db'||syncMode==='web'?'':' style="background:var(--faint)"')+'></span><span class="lbl">'+(RO?checkAt():'Zkontrolováno '+checkAt())+'</span>'+(RO?'<a class="roedit" href="'+esc(RO.crm)+'" target="_blank" rel="noopener">Upravit</a>':'')+'</span>'+themeBtn();
     tb.innerHTML=MNAV.map(([k,l])=>'<button data-go="'+k+'"'+(mcur===k?' aria-current="page"':'')+'>'+ico(k,1.8)+l+'</button>').join('');
     const v=view.startsWith('zona-')?vZona(view.slice(5)):({prehled:vPrehled,klienti:vKlienti,zasobnik:vZasobnik,natoceni:vNatoceni,site:vSite,faktury:vFaktury,nastaveni:vNastaveni,web:vWeb}[view]||vPrehled)();
     root.innerHTML=v;
@@ -1159,6 +1167,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#ok
   if(d.ctab){ctab=d.ctab;FRESH=true;render();return}
   if(d.sid!=null){sid=d.sid;FRESH=true;render();return}
   if(d.net!=null){netSel=netSel===d.net?'':d.net;render();return}
+  if(d.thq){setTheme(effTheme()==='dark'?'light':'dark');render();return}
   if(d.theme){setTheme(d.theme);document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-selected',b.dataset.theme===d.theme));return}
   if(d.zcal){const k=document.getElementById('kal');if(k)k.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(d.ztab){ztab=d.ztab;zm='';FRESH=true;render();window.scrollTo({top:0});return}
