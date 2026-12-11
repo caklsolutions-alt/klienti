@@ -529,15 +529,16 @@ body.zone .side{display:none}
 .hbars .hn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hbars .hb{height:10px;border-radius:0 99px 99px 0;background:var(--barBg);overflow:hidden}.hbars .hb i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--mark)}
 .hbars b{font-size:13px;min-width:46px;text-align:right}
-.mbars{display:flex;align-items:stretch;gap:4px;height:118px;padding-top:4px}
-.mb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;border-radius:6px;outline-offset:2px;cursor:default}
-.mbw{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
-.mbw i{display:block;width:100%;max-width:22px;border-radius:4px 4px 0 0;background:var(--mark)}
-.mb.now .mbw i{opacity:.45}.mb:hover .mbw i,.mb:focus-visible .mbw i{filter:brightness(1.18)}
-.mb span{font-size:10px;color:var(--mute);height:12px;line-height:12px;white-space:nowrap}
+.wbars{display:flex;align-items:stretch;gap:4px;height:118px;padding-top:4px}
+.wb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;border-radius:6px;outline-offset:2px;cursor:default}
+.wbw{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.wbw i{display:block;width:100%;max-width:22px;border-radius:4px 4px 0 0;background:var(--mark);transform-origin:bottom}
+#root.fresh .wbars .wbw i{animation:growY .7s var(--ease) both}
+.wb.wnow .wbw i{opacity:.45}.wb:hover .wbw i,.wb:focus-visible .wbw i{filter:brightness(1.18)}
+.wb span{font-size:10px;color:var(--mute);height:12px;line-height:12px;white-space:nowrap}
 [data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:11.5px;font-weight:600;padding:5px 8px;border-radius:7px;white-space:nowrap;z-index:20;pointer-events:none;box-shadow:var(--sh)}
 .hbars li[data-tip]:hover::after,.hbars li[data-tip]:focus-visible::after{left:0;transform:none}
-.mb:first-child[data-tip]::after{left:0;transform:none}.mb:last-child[data-tip]::after{left:auto;right:0;transform:none}
+.wb:first-child[data-tip]::after{left:0;transform:none}.wb:last-child[data-tip]::after{left:auto;right:0;transform:none}
 @media(max-width:979px){.alrt ul{grid-template-columns:minmax(0,1fr)}.n3{grid-template-columns:minmax(0,1fr)}.kstrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* v23: zóna na počítači */
 .znav.ztop{display:none}
@@ -550,7 +551,7 @@ body.zone .znav.fixed{display:none}
 body.zone main{max-width:1240px;padding-bottom:64px}
 body.zone .z2c{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:0 24px;align-items:start}
 body.zone .z2c.zv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-body.zone .z2c>.zl,body.zone .z2c>.zr{display:grid;gap:22px;align-content:start;min-width:0}
+body.zone .z2c>.zcl,body.zone .z2c>.zcr{display:grid;gap:22px;align-content:start;min-width:0}
 body.zone .z2c .zsec,body.zone .z2c .zshoot{margin:0}
 body.zone .z2c~.zsec{margin-top:22px}
 body.zone .zcols{columns:2;column-gap:24px}
@@ -566,6 +567,13 @@ body.zone .tiles,body.zone .tiles.five{grid-template-columns:repeat(auto-fill,mi
 body.zone .tile{padding:9px 10px 8px;gap:4px;border-radius:12px}
 body.zone .tile .tv{font-size:17px}
 body.zone .tile .ni{width:20px;height:20px;border-radius:6px}body.zone .tile .ni-yt{width:24px}
+}
+
+/* v25: měsíc ve Výsledcích zóny na počítači – sítě vedle sebe, bez prázdného místa */
+@media(min-width:980px){
+body.zone .hero{grid-template-columns:minmax(260px,.72fr) minmax(0,2fr);align-items:start}
+body.zone .nets,body.zone .nets.five{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+body.zone .net .v{font-size:20px}
 }
 </style>
 </head>
@@ -920,8 +928,8 @@ function webMini(){const W=D.web;if(!W||!W.days)return webCard();const M=webMode
   const a=M.cur,mx=Math.max(1,...a.map(x=>x.v)),n=a.length;
   return'<div class="card"><div class="ch"><div><h2>Web</h2><p class="t2">sebastiancakl.cz · návštěvy za 14 dní</p></div><button class="btn sm" data-go="web">Detail</button></div>'+
   '<div class="vtot"><b class="num" data-cnt="'+M7.v+'">'+fmt(M7.v)+'</b><span>návštěv za 7 dní'+(M7.delta!=null?' · <em class="'+(M7.delta>=0?'up':'dn')+'">'+(M7.delta>=0?'+':'−')+Math.abs(M7.delta)+' %</em>':'')+'</span></div>'+
-  '<div class="mbars" role="img" aria-label="Návštěvy webu po dnech za posledních 14 dní">'+a.map((x,i)=>{const last=i===n-1,h=x.v?Math.max(4,x.v/mx*100):0,lab=DN[x.d.getDay()]+' '+ds(x.d);
-    return'<div class="mb'+(last?' now':'')+(x.pre?' pre':'')+'" tabindex="0" data-tip="'+esc(lab+': '+(x.pre?'ještě se neměřilo':fmt(x.v)+' návštěv'+(last?' (zatím)':'')))+'"><i style="height:'+h+'%"></i><span>'+(i===0||last||x.d.getDay()===1?x.d.getDate()+'.':'')+'</span></div>'}).join('')+'</div>'+
+  '<div class="wbars" role="img" aria-label="Návštěvy webu po dnech za posledních 14 dní">'+a.map((x,i)=>{const last=i===n-1,h=x.v?Math.max(4,x.v/mx*100):0,lab=DN[x.d.getDay()]+' '+ds(x.d);
+    return'<div class="wb'+(last?' wnow':'')+'" tabindex="0" data-tip="'+esc(lab+': '+(x.pre?'ještě se neměřilo':fmt(x.v)+' návštěv'+(last?' (zatím)':'')))+'"><div class="wbw"><i style="height:'+h+'%"></i></div><span>'+(i===0||last||x.d.getDay()===1?x.d.getDate()+'.':'')+'</span></div>'}).join('')+'</div>'+
   (M.best&&M.best.v?'<p class="hint" style="margin-top:8px">Nejvíc '+fmt(M.best.v)+' návštěv – '+DNL[M.best.d.getDay()]+' '+ds(M.best.d)+'.</p>':'')+'</div>'}
 function vPrehled(){
   const cs=clients(),sp=shootPlan().filter(s=>s.date>=TODAY),todayRows=[],days=[];
@@ -1183,7 +1191,7 @@ function monthDetail(c,m){const nets=Object.entries(m.nets).sort((a,b)=>b[1]-a[1
 function monthList(c,mode){const arch=monthArch(c);if(!arch.length)return'';const admin=mode==='admin',now=iso(TODAY).slice(0,7);
   return'<section class="zsec'+(admin?'" style="margin-top:20px':'')+'"><div class="ch"><div><h2>Měsíce spolupráce</h2><p class="t2">'+(admin?'podle počítadel u vydaných videí':'klikni a vrať se k měsíci')+'</p></div></div><div class="card ml">'+arch.map((m,i)=>{const prev=arch[i+1],pc=prev?pcOf(m.v,prev.v):null,open=zm===m.m;return'<button class="mr'+(open?' on':'')+'" data-zm="'+m.m+'" aria-expanded="'+open+'"><span class="mb">'+MNS[+m.m.slice(5,7)-1].toUpperCase()+'</span><span class="grow"><b>'+mName(m.m)+'</b><span class="t2">'+(m.n===1?'1 příspěvek':m.n<5?m.n+' příspěvky':m.n+' příspěvků')+(m.v?' · '+kfmt(m.v)+' zhlédnutí':'')+'</span></span>'+(m.m===now?'<span class="chip" title="Měsíc ještě běží, srovnání bude po jeho skončení">probíhá</span>':pc!=null&&m.v?dchip(pc):'')+'<span class="chev">›</span></button>'+(open?monthDetail(c,m):'')}).join('')+'</div></section>'}
 const zDesk=()=>D.mode==='client'&&matchMedia('(min-width:980px)').matches;
-function zSplit(h,L,R,cls){const t=document.createElement('div');t.innerHTML=h;const kids=[...t.children],used=new Set(),pick=f=>kids.filter(e=>!used.has(e)&&f(e)).map(e=>{used.add(e);return e.outerHTML}).join('');const l=L.map(pick).join(''),r=R.map(pick).join('');return'<div class="z2c '+(cls||'')+'"><div class="zl">'+l+'</div><div class="zr">'+r+'</div></div>'+kids.filter(e=>!used.has(e)).map(e=>e.outerHTML).join('')}
+function zSplit(h,L,R,cls){const t=document.createElement('div');t.innerHTML=h;const kids=[...t.children],used=new Set(),pick=f=>kids.filter(e=>!used.has(e)&&f(e)).map(e=>{used.add(e);return e.outerHTML}).join('');const l=L.map(pick).join(''),r=R.map(pick).join('');return'<div class="z2c '+(cls||'')+'"><div class="zcl">'+l+'</div><div class="zcr">'+r+'</div></div>'+kids.filter(e=>!used.has(e)).map(e=>e.outerHTML).join('')}
 const zIs=k=>e=>e.classList.contains(k),zH2=re=>e=>re.test((e.querySelector('h2')||{}).textContent||'');
 try{matchMedia('(min-width:980px)').addEventListener('change',()=>{try{if(typeof D!=='undefined'&&D)render()}catch(e){}})}catch(e){}
 function zPlan(c,admin){const p=plan(c,1),p6=plan(c,6),sh=shootPlan().find(s=>s.c.id===c.id),st=c.stats;let h=shootCard(c).replace('<section class="card zshoot','<section class="zs-shoot card zshoot');
