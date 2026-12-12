@@ -7,7 +7,7 @@
 #   rows.json = výstup Google Sheets get_values (objekt s "values") nebo rovnou seznam řádků.
 # Výstup: JSON {"applied":[{c,kind,msg}], "info":[...], "bad":N}. Zpracovaná id jdou do zoneDone (nic se nepromítne dvakrát).
 # Podvržený nebo poškozený řádek se nedá dešifrovat klíčem klienta, takže se ignoruje. Klíče nikdy nevypisuj.
-import json, sys, base64, hashlib, datetime
+import json, sys, base64, hashlib, datetime, re
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 argv = sys.argv[1:]
@@ -38,8 +38,19 @@ DN = ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděl
 def when(dt, tm):
     try: x = datetime.date.fromisoformat(dt); s = f"{DN[x.weekday()]} {x.day}. {x.month}."
     except Exception: s = dt
-    return s + (f" v {tm}" if tm else '')
-def nick(c): return c.get('nick') or c['name'].split(' ')[0]
+    try: ve = int(str(tm).split(':')[0]) in (2, 3, 4, 12, 13, 14, 20, 21, 22, 23)
+    except Exception: ve = False
+    return s + ((' ve ' if ve else ' v ') + re.sub(r'^0(\d)', r'\1', str(tm)) if tm else '')
+# `nick` je 5. pád (oslovení „Ahoj Tome“) – ve větách o klientovi patří 1. pád („Tom poslal“)
+NOMV = {'Tome': 'Tom', 'Ondro': 'Ondra', 'Zdeňku': 'Zdeněk', 'Lukáši': 'Lukáš', 'Tomáši': 'Tomáš', 'Ondřeji': 'Ondřej', 'Petře': 'Petr', 'Honzo': 'Honza',
+        'Pavle': 'Pavel', 'Martine': 'Martin', 'Kubo': 'Kuba', 'Pepo': 'Pepa', 'Jirko': 'Jirka', 'Vojto': 'Vojta', 'Míšo': 'Míša', 'Davide': 'David',
+        'Adame': 'Adam', 'Filipe': 'Filip', 'Jakube': 'Jakub', 'Radku': 'Radek', 'Marku': 'Marek', 'Michale': 'Michal', 'Jane': 'Jan', 'Josefe': 'Josef', 'Karle': 'Karel'}
+def nom(c):
+    if c.get('nom'): return c['nom']
+    n = c.get('nick')
+    if not n: return c['name'].split(' ')[0]
+    return NOMV.get(n) or (n[:-1] + 'a' if n.endswith('o') else n)
+def la(c): return 'la' if c.get('zena') is True or c['name'].strip().split(' ')[-1].endswith('á') else 'l'
 def ask_key(a): return a.get('u') or (a.get('date', '') + '|' + (a.get('time') or ''))
 def current_ask(cid):
     al = [a for a in (d.get('asks') or []) + (edits.get('asks') or []) if a.get('c') == cid]
@@ -79,11 +90,11 @@ for o in ops:
         eo = (edits.get('order') or {}).get(cid) or {}
         if not ids: info.append({'c': cid, 'msg': 'pořadí videí bez známých videí – přeskočeno'})
         elif (c.get('orderU') or '') >= u or (eo.get('u') or '') >= u:
-            info.append({'c': cid, 'msg': f'{nick(c)} poslal pořadí, ale novější už je zapsané – přeskočeno'})
+            info.append({'c': cid, 'msg': f'{nom(c)} posla{la(c)} pořadí, ale novější už je zapsané – přeskočeno'})
         else:
             rest = [x for x in (c.get('order') or []) if x not in ids and x in items_of[cid]]
             c['order'] = ids + rest; c['orderU'] = u; c['orderBy'] = 'client'
-            applied.append({'c': cid, 'kind': 'order', 'msg': f'{nick(c)} poslal pořadí videí ({len(ids)}) – plán je podle něj'})
+            applied.append({'c': cid, 'kind': 'order', 'msg': f'{nom(c)} posla{la(c)} pořadí videí ({len(ids)}) – plán je podle něj'})
     elif o.get('t') == 'reply' and o.get('kind') in ('ok', 'alt') and o.get('date'):
         a = current_ask(cid)
         if o['kind'] == 'ok':
@@ -94,13 +105,13 @@ for o in ops:
                 d['shoots'] = [s for s in d['shoots'] if not (s.get('c') == cid and s.get('date', '') >= today)]
                 d['shoots'].append({'c': cid, 'date': dt, 'time': tm, 'note': nt, 'u': u, 'by': 'client'})
                 d['asks'] = [x for x in d['asks'] if x.get('c') != cid]
-                applied.append({'c': cid, 'kind': 'shoot', 'msg': f'Domluveno: {c["name"]} {when(dt, tm)} (potvrdil v zóně)'})
+                applied.append({'c': cid, 'kind': 'shoot', 'msg': f'Domluveno: {c["name"]} {when(dt, tm)} (potvrdi{la(c)} v zóně)'})
             else:
-                info.append({'c': cid, 'msg': f'{nick(c)} potvrdil {when(o["date"], o.get("time"))}, ale návrh se mezitím změnil – nic nezapsáno'})
+                info.append({'c': cid, 'msg': f'{nom(c)} potvrdi{la(c)} {when(o["date"], o.get("time"))}, ale návrh se mezitím změnil – nic nezapsáno'})
         else:
             d['asks'] = [x for x in d['asks'] if x.get('c') != cid]
             d['asks'].append({'c': cid, 'date': o['date'], 'time': o.get('time') or '', 'note': o.get('note') or '', 'from': 'client', 'at': u, 'u': u})
-            applied.append({'c': cid, 'kind': 'alt', 'msg': f'{nick(c)} navrhuje {when(o["date"], o.get("time"))} – appka → Natáčení → Beru'})
+            applied.append({'c': cid, 'kind': 'alt', 'msg': f'{nom(c)} navrhuje {when(o["date"], o.get("time"))} – appka → Natáčení → Beru'})
     else:
         info.append({'c': cid, 'msg': 'neznámý typ záznamu ze zóny – přeskočeno'})
     done.append(o['_id'])
