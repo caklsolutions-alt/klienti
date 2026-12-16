@@ -85,6 +85,9 @@ for c in crm['clients']:
     for f in ('web', 'zoneUrl', 'zoneUrlClaude', 'refBy', 'refActive', 'refEnd', 'statsMc'): d['clients'][0].pop(f, None)
     for f in ('pic', 'vy'):  # z CRM (kontrola je do dat zóny dávat nemusí)
         if c.get(f) is not None: d['clients'][0][f] = c[f]
+    # pauza klienta jde do zóny vždy podle CRM (bez interní poznámky); zrušená v CRM = zrušená i v zóně
+    if isinstance(c.get('pause'), dict): d['clients'][0]['pause'] = {k: v for k, v in c['pause'].items() if k in ('from', 'to')}
+    else: d['clients'][0].pop('pause', None)
     place_pic(d['clients'][0], zd)
     place_thumbs(d['clients'][0].get('items', []), zd, k)
     open(os.path.join(zd, 'data.enc'), 'wb').write(enc(k, json.dumps(d, ensure_ascii=False).encode()))
