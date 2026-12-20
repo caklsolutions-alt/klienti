@@ -710,17 +710,19 @@ function plan(c,weeks=6,ordIds){
   const pool=[...ready],start=monday(TODAY),out=[];let gap=null,covered=0;
   const slotOn=d=>c.slots.some(s=>s.d%7===d.getDay()&&!(s.from&&d<pd(s.from))),pubOn=d=>c.items.some(i=>i.s==='vydano'&&i.date&&String(i.date).slice(0,10)===iso(d));
   const nextSlot=d=>{let x=add(d,1);for(let k=0;k<14;k++,x=add(x,1))if(slotOn(x))return x;return add(d,14)};
-  const cu=[];{const used=new Set(),lim=nextSlot(add(TODAY,-1));
-    for(let d=add(TODAY,-7);d<TODAY;d=add(d,1))c.slots.filter(s=>s.d%7===d.getDay()&&!(s.from&&d<pd(s.from))&&!isPaused(c,d)).forEach(sl0=>{
-      const nx=nextSlot(d);for(let x=d;x<nx;x=add(x,1))if(pubOn(x))return;
-      for(let x=TODAY;x<lim;x=add(x,1))if(!slotOn(x)&&!pubOn(x)&&!used.has(iso(x))&&!isPaused(c,x)){used.add(iso(x));cu.push({sl0,d:x,mv:iso(d)});break}})}
+  const cu=[];{const used=new Set(),lim=nextSlot(add(TODAY,-1)),W0=add(TODAY,-7),past=[];
+    for(let d=W0;d<TODAY;d=add(d,1))c.slots.filter(s=>s.d%7===d.getDay()&&!(s.from&&d<pd(s.from))&&!isPaused(c,d)).forEach(sl0=>past.push({sl0,d,ok:false}));
+    const film=s=>!!s.film&&!s.bonus,pubs=c.items.filter(i=>i.s==='vydano'&&i.date&&pd(i.date)>=add(W0,-1)&&pd(i.date)<=TODAY).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+    pubs.forEach(i=>{const di=pd(i.date),fi=i.film!==false,same=p=>!p.ok&&film(p.sl0)===fi,dd=p=>Math.round((p.d-di)/864e5);
+      const m=past.find(p=>same(p)&&dd(p)===0)||past.filter(p=>same(p)&&dd(p)<0&&dd(p)>=-6).pop()||past.find(p=>same(p)&&dd(p)===1)||past.find(p=>!p.ok&&dd(p)===0);if(m)m.ok=true});
+    past.filter(p=>!p.ok).forEach(({sl0,d})=>{for(let x=TODAY;x<lim;x=add(x,1))if(!slotOn(x)&&!pubOn(x)&&!used.has(iso(x))&&!isPaused(c,x)){used.add(iso(x));cu.push({sl0,d:x,mv:iso(d)});break}})}
   const ents=(ws,we)=>c.slots.map(sl0=>({sl0,d:add(ws,sl0.d-1)})).filter(e=>!(e.d<TODAY||(e.sl0.from&&e.d<pd(e.sl0.from))||isPaused(c,e.d))).concat(cu.filter(x=>x.d>=ws&&x.d<=we)).sort((a,b)=>a.d-b.d);
   for(let w=0;w<weeks;w++){const ws=add(start,w*7),we=add(ws,6),rows=[];
     c.items.filter(i=>i.s==='vydano'&&i.date&&pd(i.date)>=ws&&pd(i.date)<=we).forEach(i=>rows.push({date:pd(i.date),kind:'done',it:i,label:i.ty}));
     ents(ws,we).forEach(({sl0,d,mv})=>{const sl=slotFor(sl0,ws);
       const doneToday=rows.some(r=>r.kind==='done'&&+r.date===+d);if(doneToday)return;
       if(!sl.film){rows.push({date:d,kind:sl.bonus?'bonus':'ai',label:sl.label,mv});return}
-      const dI=iso(d),fr=i=>!i.pin||i.pin<=dI;let k=pool.findIndex(i=>i.pin===dI);if(k<0)k=pool.findIndex(i=>fr(i)&&(sl.pref||[]).some(p=>(i.ty+' '+i.t).includes(p)));if(k<0){const oth=c.slots.filter(o=>o!==sl0).flatMap(o=>o.pref||[]);k=pool.findIndex(i=>fr(i)&&!oth.some(p=>(i.ty+' '+i.t).includes(p)))}if(k<0)k=pool.findIndex(fr);
+      const dI=iso(d),fr=i=>!i.pin||i.pin<=dI;let k=pool.findIndex(i=>i.pin===dI);if(k<0&&dI>=iso(TODAY))k=pool.findIndex(i=>i.pin&&i.pin<iso(TODAY));if(k<0)k=pool.findIndex(i=>fr(i)&&(sl.pref||[]).some(p=>(i.ty+' '+i.t).includes(p)));if(k<0){const oth=c.slots.filter(o=>o!==sl0).flatMap(o=>o.pref||[]);k=pool.findIndex(i=>fr(i)&&!oth.some(p=>(i.ty+' '+i.t).includes(p)))}if(k<0)k=pool.findIndex(fr);
       if(k>=0){const it=pool.splice(k,1)[0];rows.push({date:d,kind:'plan',it,label:sl.label,mv});covered++}
       else{rows.push({date:d,kind:'gap',label:sl.label,mv});if(!gap)gap=d}});
     rows.sort((a,b)=>a.date-b.date);out.push({ws,we,rows})}
