@@ -16,6 +16,12 @@ crm = json.load(open(argv[0])); zones = argv[1]
 thumbs = argv[2] if len(argv) > 2 else None
 strat = argv[3] if len(argv) > 3 else None
 
+EDITS = {}
+if edits_f and os.path.exists(edits_f):
+    try:
+        EDITS = json.load(open(edits_f)); EDITS = EDITS if isinstance(EDITS, dict) else {}
+    except Exception: EDITS = {}
+
 def key(s): k = base64.urlsafe_b64decode(s + '=' * (-len(s) % 4)); assert len(k) == 32; return k
 def enc(k, b): iv = os.urandom(12); return iv + AESGCM(k).encrypt(iv, b, None)
 def dec(k, b): return AESGCM(k).decrypt(b[:12], b[12:], None)
@@ -88,6 +94,11 @@ for c in crm['clients']:
     # pauza klienta jde do zóny vždy podle CRM (bez interní poznámky); zrušená v CRM = zrušená i v zóně
     if isinstance(c.get('pause'), dict): d['clients'][0]['pause'] = {k: v for k, v in c['pause'].items() if k in ('from', 'to')}
     else: d['clients'][0].pop('pause', None)
+    # „počítá se do týdne“ (cnt) platí podle CRM a Sebastiánových ručních úprav, aby klient viděl stejný plán
+    ce = {i['id']: i['cnt'] for i in c.get('items', []) if isinstance(i.get('cnt'), bool)}
+    ce.update({k2: v['cnt'] for k2, v in (EDITS.get('items') or {}).items() if isinstance(v, dict) and isinstance(v.get('cnt'), bool)})
+    for i in d['clients'][0].get('items', []):
+        if i.get('id') in ce: i['cnt'] = ce[i['id']]
     place_pic(d['clients'][0], zd)
     place_thumbs(d['clients'][0].get('items', []), zd, k)
     open(os.path.join(zd, 'data.enc'), 'wb').write(enc(k, json.dumps(d, ensure_ascii=False).encode()))

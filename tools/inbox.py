@@ -59,6 +59,7 @@ for op in ops:
         if (it.get('u') or '') <= u:
             for kk in ('s', 'date', 'bill'):
                 if kk in op['patch']: it[kk] = op['patch'][kk]
+            if 'cnt' in op['patch']: it['cnt'] = bool(op['patch']['cnt'])  # počítá se / nepočítá se do týdenního počtu
             it['u'] = u; log.append(f"položka {op['item']} → {op['patch'].get('s','')}")
     elif t == 'inv' and op.get('key') and isinstance(op.get('patch'), dict):
         m = d['invMarks'].get(op['key'], {}); m.update({kk: bool(v) for kk, v in op['patch'].items() if kk in ('approved', 'paid')}); m['u'] = u
