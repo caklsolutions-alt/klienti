@@ -88,7 +88,7 @@ for c in crm['clients']:
     k = key(w['key'])
     d = json.load(open(src))
     assert [x['id'] for x in d['clients']] == [c['id']], 'zóna smí obsahovat jen svého klienta'
-    for f in ('web', 'zoneUrl', 'zoneUrlClaude', 'refBy', 'refActive', 'refEnd', 'statsMc', 'note', 'drive'): d['clients'][0].pop(f, None)
+    for f in ('web', 'zoneUrl', 'zoneUrlClaude', 'refBy', 'refActive', 'refEnd', 'statsMc', 'note', 'drive', 'mats'): d['clients'][0].pop(f, None)
     for f in ('slots', 'filmPW', 'scope'):  # rozvrh vydávání je v zóně vždy stejný jako v CRM
         if c.get(f) is not None: d['clients'][0][f] = c[f]
     for f in ('pic', 'vy'):  # z CRM (kontrola je do dat zóny dávat nemusí)
