@@ -506,6 +506,7 @@ body.zone .side{display:none}
 .bad-t{color:var(--bad)}.warn-t{color:var(--warn)}
 .n3v{border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13px}.n3v summary{cursor:pointer;padding:10px 12px;font-weight:700;color:var(--ok);list-style:none;min-height:40px;box-sizing:border-box}.n3v summary::-webkit-details-marker{display:none}.n3v>div{display:flex;gap:8px;align-items:flex-start;padding:7px 12px;border-top:1px solid var(--line)}.n3v>div span:last-child{min-width:0;overflow-wrap:anywhere}.alrt .ah .ai{color:light-dark(#fff,#10201f)}.card .stk .sc>span:last-child{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .bar i.hat{-webkit-mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 7px);mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 7px);border-radius:0}.cutby{font-size:12.5px;font-weight:700;color:var(--warn);margin-top:6px}.todo li b,.todo li .t2{white-space:normal;overflow:visible}
+.wst{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .wkl{display:grid}.wkr{appearance:none;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.5fr);gap:14px;align-items:center;padding:11px 0;min-height:44px}.wkr:first-child{border-top:0}.wkr .wkn{display:flex;align-items:center;gap:9px;min-width:0}.wkr .wkd{display:flex;gap:5px;min-width:62px}.wkr .wkd i{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--mute);box-sizing:border-box;opacity:.6}.wkr .wkd i.on{background:var(--ok);border-color:var(--ok);opacity:1}.wkr .wkt{font-size:13px;min-width:0}.ok-t{color:var(--ok)}
 .lnk{appearance:none;background:none;border:0;padding:6px 0;margin:-6px 0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .ovw{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:20px;align-items:start}
@@ -708,7 +709,7 @@ function slotFor(sl,ws){if(!sl.alt||!sl.altFrom)return sl;const n=Math.round((ws
 const noSh=c=>!!(c&&c.shootDays&&c.shootDays.none);
 const isPaused=(c,d)=>!!(c&&c.pause&&(!c.pause.from||d>=pd(c.pause.from))&&(!c.pause.to||d<=pd(c.pause.to)));
 const rdyN=p=>[p.ready.filter(i=>i.s==='zpracovano').length,p.ready.filter(i=>i.s==='natoceno').length];
-const rdyTx=p=>{const[h,n]=rdyN(p);return h+' '+(h===1?'hotové':h>1&&h<5?'hotová':'hotových')+(n?' · '+n+' na střih':'')};
+const rdyTx=p=>{const[h,n]=rdyN(p);return h+' '+(h===1?'hotové':h>1&&h<5?'hotová':'hotových')+(n?' · '+n+' na střih':'')+((p.vr||[]).length?' · '+p.vr.length+' bez natáčení':'')};
 const cutBy=p=>{if(p.paused)return null;for(const w of p.weeks)for(const r of w.rows)if(r.kind==='plan'&&r.it&&r.it.s==='natoceno')return r;return null};
 const cutTx=p=>{const r=cutBy(p);return r?'<div class="cutby">sestříhat do '+DN[r.date.getDay()].toLowerCase()+' '+ds(r.date)+'</div>':''};
 const rdyBar=(p,k)=>{const[h,n]=rdyN(p),w=Math.min(100,p.weeksLeft/8*100);return'<div class="bar">'+(n?'<i class="'+k+' hat" style="width:'+w+'%"></i>':'')+(h?'<i class="'+k+'" style="width:'+(w*h/(h+n))+'%"></i>':'')+'</div>'};
@@ -726,6 +727,7 @@ function cover(c){const W0=add(monday(TODAY),-7),WE=add(monday(TODAY),6),film=s=
 function plan(c,weeks=6,ordIds){
   const ready=c.items.filter(isReady).sort((a,b)=>(a.s===b.s?0:a.s==='zpracovano'?-1:1)||a.o-b.o);
   const oi=ordIds||(orderOf(c)||{}).ids;if(oi&&oi.length){const rk=new Map(oi.map((id,i)=>[id,i])),r=x=>rk.has(x.id)?rk.get(x.id):1e4;ready.sort((a,b)=>r(a)-r(b))}
+  const vr=c.items.filter(i=>i.film===false&&(i.s==='zpracovano'||i.s==='natoceno')),poolV=[...vr];
   const pool=[...ready],start=monday(TODAY),out=[];let gap=null,covered=0;
   const slotOn=d=>c.slots.some(s=>s.d%7===d.getDay()&&!(s.from&&d<pd(s.from))),pubOn=d=>c.items.some(i=>i.s==='vydano'&&i.date&&String(i.date).slice(0,10)===iso(d));
   const nextSlot=d=>{let x=add(d,1);for(let k=0;k<14;k++,x=add(x,1))if(slotOn(x))return x;return add(d,14)};
@@ -736,7 +738,7 @@ function plan(c,weeks=6,ordIds){
     c.items.filter(i=>i.s==='vydano'&&i.date&&pd(i.date)>=ws&&pd(i.date)<=we).forEach(i=>rows.push({date:pd(i.date),kind:'done',it:i,label:i.ty}));
     ents(ws,we).forEach(({sl0,d,mv})=>{const sl=slotFor(sl0,ws);
       const doneToday=rows.some(r=>r.kind==='done'&&+r.date===+d);if(doneToday)return;
-      if(!sl.film){rows.push({date:d,kind:sl.bonus?'bonus':'ai',label:sl.label,mv});return}
+      if(!sl.film){if(!sl.bonus){const dV=iso(d),rx=/karusel/i.test(sl.label)?/karusel|grafik/i:/vir/i.test(sl.label)?/vir/i:/./;let k=poolV.findIndex(i=>i.pin===dV);if(k<0)k=poolV.findIndex(i=>(!i.pin||i.pin<=dV)&&rx.test(i.ty+' '+i.t));if(k>=0){rows.push({date:d,kind:'plan',it:poolV.splice(k,1)[0],label:sl.label,mv});return}}rows.push({date:d,kind:sl.bonus?'bonus':'ai',label:sl.label,mv});return}
       const dI=iso(d),fr=i=>!i.pin||i.pin<=dI;let k=pool.findIndex(i=>i.pin===dI);if(k<0&&dI>=iso(TODAY))k=pool.findIndex(i=>i.pin&&i.pin<iso(TODAY));if(k<0)k=pool.findIndex(i=>fr(i)&&(sl.pref||[]).some(p=>(i.ty+' '+i.t).includes(p)));if(k<0){const oth=c.slots.filter(o=>o!==sl0).flatMap(o=>o.pref||[]);k=pool.findIndex(i=>fr(i)&&!oth.some(p=>(i.ty+' '+i.t).includes(p)))}if(k<0)k=pool.findIndex(fr);
       if(k>=0){const it=pool.splice(k,1)[0];rows.push({date:d,kind:'plan',it,label:sl.label,mv});covered++}
       else{rows.push({date:d,kind:'gap',label:sl.label,mv});if(!gap)gap=d}});
@@ -744,7 +746,7 @@ function plan(c,weeks=6,ordIds){
   const paused=isPaused(c,TODAY);if(paused&&!c.pause.to)gap=add(TODAY,3650);
   if(!gap&&!c.slots.some(s=>s.film))gap=add(TODAY,3650);if(!gap){let d=add(start,weeks*7),n=pool.length;while(!gap){for(const sl of c.slots){if(!sl.film)continue;const x=add(d,sl.d-1);if(n>0)n--;else{gap=x;break}}d=add(d,7)}}
   const weeksLeft=ready.length/c.filmPW;
-  return{weeks:out,ready,gap,deadline:add(gap,-7),weeksLeft,paused,cv}}
+  return{weeks:out,ready,vr,gap,deadline:add(gap,-7),weeksLeft,paused,cv}}
 function shootPlan(){
   if(D.mode==='client'&&D.shootNext)return D.shootNext.map(s=>{const c=C(s.c);return c?{c,date:pd(s.date),status:s.status,note:s.note,time:s.time||'',from:s.from||'',p:plan(c)}:null}).filter(Boolean);
   const cs=clients(),taken=new Map(),res=[],busy=new Set((D.busy||[]).map(b=>b.date||b));
@@ -979,23 +981,25 @@ function weekDone(c,p){const ws=monday(TODAY),we=add(ws,6),its=c.items.filter(i=
     const sub=m?(+m.d===+d?cl(m.sl0.label):(m.d<d?'dohání ':'bere se za ')+DN[m.d.getDay()].toLowerCase()+' '+ds(m.d)+' · '+cl(m.sl0.label)):on?cl(i.ty)+' · navíc nad plán':cl(i.ty)+' · nepočítá se do týdne';
     return'<div class="prow dn"><div class="pd">'+DN[d.getDay()]+' '+ds(d)+'</div><div><b class="small">'+esc(i.t)+'</b><div class="t2">'+esc(sub)+(ROX()?'':' · <button class="lnk" data-cnt="'+esc(i.id)+'|'+(on?0:1)+'">'+(on?'nepočítat':'počítat')+'</button>')+'</div></div>'+chip(on?'vydano':'napad',on?'Vydáno':'Mimo plán')+'</div>'}).join('')}
 const doneBox=l=>l.length?'<details class="n3v"><summary><span>✓</span> '+(l.length===1?'1 už vyšel':l.length<5?l.length+' už vyšly':l.length+' už vyšlo')+'</summary>'+l.map(({c,r})=>'<div>'+avatar(c,'xs')+'<span>'+esc(r.it?r.it.t:cl(r.label))+'</span></div>').join('')+'</details>':'';
+const wkOk=r=>r.kind==='plan'&&r.it.s==='zpracovano';
+const wkSt=r=>{const d=DN[r.date.getDay()].toLowerCase()+' '+r.date.getDate()+'. ';return wkOk(r)?chip('zpracovano',d+'hotové'):r.kind==='plan'?chip('natoceno',d+'na střih'):chip('chybi',d+(/karusel/i.test(r.label)?'chybí karusel':'chybí video'))};
 function weekCard(cs){const rows=cs.map(c=>{const p=plan(c,1),v=p.cv,left=p.weeks[0].rows.filter(r=>r.kind!=='done'&&r.kind!=='bonus'&&r.date>=TODAY),ws=+monday(TODAY),pub=c.items.filter(i=>i.s==='vydano'&&i.date&&+monday(pd(i.date))===ws).length;
-    const txt=p.paused?(pub?pub+' vyšlo mimo plán':'nic neplánuju'):v.ok>=v.n?'hotovo':left.length?'zbývá '+left.map(r=>DN[r.date.getDay()].toLowerCase()+' '+r.date.getDate()+'.').join(', '):'zbývá '+(v.n-v.ok);
+    const txt=p.paused?(pub?pub+' vyšlo mimo plán':'nic neplánuju'):v.ok>=v.n?'hotovo':left.length?'<span class="wst">'+left.map(wkSt).join('')+'</span>':'zbývá '+(v.n-v.ok);
     return'<button class="wkr" data-go="klienti" data-cl="'+c.id+'" data-ctab="plan"><span class="wkn">'+avatar(c,'xs')+'<b>'+esc(c.name.split(' ')[0])+'</b></span><span class="wkd" aria-hidden="true">'+(p.paused?'':v.wk.slice().sort((a,b)=>!!b.it-!!a.it).map(x=>'<i class="'+(x.it?'on':'')+'"></i>').join(''))+'</span><span class="wkt"><b>'+(p.paused?'Pozastaveno':v.ok+' '+zeN(v.n))+'</b> <span class="'+(!p.paused&&v.ok>=v.n?'ok-t':'muted')+'">'+txt+'</span></span></button>'}).join('');
-  const all=cs.map(c=>cover(c)),n=all.reduce((a,x)=>a+x.n,0),ok=all.reduce((a,x)=>a+x.ok,0);
-  return'<div class="card"><div class="ch"><div><h2>Tento týden</h2><p class="t2">Splněno '+ok+' '+zeN(n)+' příspěvků · počítá se cokoli, co vyjde, ať je to kterýkoli den</p></div></div><div class="wkl">'+rows+'</div></div>'}
+  const all=cs.map(c=>cover(c)),n=all.reduce((a,x)=>a+x.n,0),ok=all.reduce((a,x)=>a+x.ok,0),lf=cs.flatMap(c=>{const p=plan(c,1);return p.paused?[]:p.weeks[0].rows.filter(r=>r.kind!=='done'&&r.kind!=='bonus'&&r.date>=TODAY)}),rd=lf.filter(wkOk).length;
+  return'<div class="card"><div class="ch"><div><h2>Tento týden</h2><p class="t2">Vyšlo '+ok+' '+zeN(n)+' příspěvků'+(lf.length?' · na zbytek týdne je hotovo '+rd+' '+zeN(lf.length):'')+'</p></div></div><div class="wkl">'+rows+'</div></div>'}
 function vPrehled(){
   const cs=clients(),sp=shootPlan().filter(s=>s.date>=TODAY),todayRows=[],days=[];
   for(let i=0;i<3;i++)days.push({d:add(TODAY,i),s:[]});
   cs.forEach(c=>{plan(c,2).weeks.forEach(w=>w.rows.forEach(r=>{if(+r.date===+TODAY)todayRows.push({c,r});const x=days.find(y=>+y.d===+r.date);if(x)x.s.push({c,r,st:n3State(r)})}))});
   days.forEach(x=>x.s.sort((a,b)=>(a.st.k==='done')-(b.st.k==='done')||(b.st.bad||0)-(a.st.bad||0)));
-  const all=days.flatMap(x=>x.s.map(e=>({...e,d:x.d}))),up=all.filter(e=>e.st.k!=='done'),bad=up.filter(e=>e.st.bad),okN=up.length-bad.length,tod=todayRows.filter(x=>x.r.kind==='plan').length;
+  const all=days.flatMap(x=>x.s.map(e=>({...e,d:x.d}))),up=all.filter(e=>e.st.k!=='done'),bad=up.filter(e=>e.st.bad),okN=up.length-bad.length,tod=todayRows.filter(x=>x.r.kind==='plan').length,todM=todayRows.filter(x=>x.r.kind==='ai'||x.r.kind==='gap').length;
   const near=cs.map(c=>({c,p:plan(c)})).sort((a,b)=>a.p.weeksLeft-b.p.weeksLeft);
   const todo=todoList(cs,sp,todayRows),nextShoot=sp[0],warn=ckWarn();
   const open=cs.map(c=>({c,sum:invSum(c),st:invState(c)})).filter(x=>x.sum>0&&x.st.approved&&!x.st.paid),openSum=open.reduce((a,x)=>a+x.sum,0),over=open.filter(x=>dueD(x.c)<TODAY).length;
   const vt=cs.reduce((a,c)=>a+(c.stats&&c.stats.kind==='reels'?c.stats.nets.filter(n=>n.views).reduce((s,n)=>s+(n.views[0]||0),0):0),0),st0=(cs.find(c=>c.stats&&c.stats.monthName)||{}).stats,M7=D.web&&D.web.days?webModel(7):null;
   const kp=(l,v,s,cls)=>'<div class="kp"><span>'+l+'</span><b class="kpi num">'+v+'</b><small class="'+(cls||'')+'">'+s+'</small></div>';
-  const strip='<div class="kstrip">'+kp('Příští 3 dny',up.length?prs(up.length):'nic',tod?tod+' dnes':'dnes nic','')+
+  const strip='<div class="kstrip">'+kp('Příští 3 dny',up.length?prs(up.length):'nic',tod+todM?(tod+todM)+' dnes':'dnes nic','')+
     kp('Hotovo na 3 dny',up.length?okN+' z '+up.length:'–',bad.length?bad.length+' ještě dodělat':up.length?'vše připravené':'nic naplánováno',bad.some(e=>e.st.bad>1)?'bad':bad.length?'warn':'ok')+
     kp('Další natáčení',nextShoot?DN[nextShoot.date.getDay()].toLowerCase()+' '+ds(nextShoot.date):'–',nextShoot?esc(nextShoot.c.name.split(' ')[0])+' · '+(nextShoot.status==='ok'?'domluveno':nextShoot.status==='ask'?'čeká na odpověď':'k domluvení'):'zatím není potřeba',nextShoot&&nextShoot.status!=='ok'?'warn':'ok')+
     kp('Zhlédnutí v '+esc(inMonth(st0?st0.monthName:MN[TODAY.getMonth()])),vt?kfmt(vt):'–','všichni klienti','')+
@@ -1013,7 +1017,7 @@ function vPrehled(){
   const chk=warn.length?'<div class="card"><div class="ch"><h2>Čeká na tebe</h2>'+chip('natoceno',warn.length+' k pozornosti')+'</div>'+warn.map(n=>{const c=cs.find(x=>x.id===n.c);return'<div class="note"><span class="ni warn">!</span><div><b class="small">'+(c?esc(c.name)+': ':'')+esc(n.t)+'</b><div class="t2">'+esc(n.b)+'</div></div></div>'}).join('')+'</div>':'';
   const charts=viewsCard(cs)+webMini();
   const fr=todayRows.find(r=>r.r.kind==='plan');
-  return'<div class="head"><div><h1>'+greeting()+', Sebiku</h1><p class="sub">'+(all.filter(e=>e.st.k==='done'&&+e.d===+TODAY).length?(n=>'Dnes '+(n===1?'vyšel 1 příspěvek':n<5?'vyšly '+prs(n):'vyšlo '+prs(n))+'. ')(all.filter(e=>e.st.k==='done'&&+e.d===+TODAY).length):'')+(tod?'Dnes '+(all.some(e=>e.st.k==='done'&&+e.d===+TODAY)?'ještě ':'')+'vychází '+vid(tod)+(fr?' („'+esc(fr.r.it.t)+'“ – '+esc(fr.c.name)+')':'')+'.':all.some(e=>e.st.k==='done'&&+e.d===+TODAY)?'':'Dnes nic nevychází.')+'</p></div></div>'+alert+strip+(matchMedia('(max-width:979px)').matches?'<div class="stack">'+today+chk+next3+weekCard(cs)+charts+shoots+stock+'</div>':'<div class="ovw"><div class="stack cA">'+next3+weekCard(cs)+stock+'</div><div class="stack cB">'+today+chk+shoots+'</div><div class="stack cC">'+charts+'</div></div>')}
+  return'<div class="head"><div><h1>'+greeting()+', Sebiku</h1><p class="sub">'+(all.filter(e=>e.st.k==='done'&&+e.d===+TODAY).length?(n=>'Dnes '+(n===1?'vyšel 1 příspěvek':n<5?'vyšly '+prs(n):'vyšlo '+prs(n))+'. ')(all.filter(e=>e.st.k==='done'&&+e.d===+TODAY).length):'')+(tod?'Dnes '+(all.some(e=>e.st.k==='done'&&+e.d===+TODAY)?'ještě ':'')+'vychází '+vid(tod)+(fr?' („'+esc(fr.r.it.t)+'“ – '+esc(fr.c.name)+')':'')+'.':todM?'Dnes má ještě vyjít '+prs(todM)+', ale zatím '+(todM===1?'není hotový':'nejsou hotové')+'.':all.some(e=>e.st.k==='done'&&+e.d===+TODAY)?'':'Dnes nic nevychází.')+'</p></div></div>'+alert+strip+(matchMedia('(max-width:979px)').matches?'<div class="stack">'+today+chk+next3+weekCard(cs)+charts+shoots+stock+'</div>':'<div class="ovw"><div class="stack cA">'+next3+weekCard(cs)+stock+'</div><div class="stack cB">'+today+chk+shoots+'</div><div class="stack cC">'+charts+'</div></div>')}
 function clientCard(c){const sd=c.shootDays||{main:[1,4]},pr=Object.entries(c.bill.prices||{});
   const rows=[['Balíček',c.bill.type==='kus'?'Za kus · '+(pr.length?pr.map(([t,p])=>esc(t.toLowerCase())+' '+kc(p)).join(' · '):'komplet reel 750 Kč · střih 500 Kč'):'Paušál'+(c.bill.amount?' '+kc(c.bill.amount)+' / měsíc':' · <span class="muted">doplň částku</span>')],
     ['Vydávací dny',(c.slots||[]).map(s=>'<b>'+DN[s.d%7]+'</b> '+esc(cl(s.label))+(s.film?'':' <span class="muted">(bez natáčení)</span>')).join('<br>')||'–'],
@@ -1229,7 +1233,7 @@ function calSection(c,p,sh){const ev=calEvents(c,p,sh),by={};ev.forEach((e,ix)=>
     cells+='<div class="kd'+(out?' out':'')+(+d===+TODAY?' today':'')+(k===sel?' sel':'')+(d.getDay()%6===0?' we':'')+'"><button class="kdn" data-cald="'+c.id+'|'+k+'" aria-label="'+DNL[d.getDay()]+' '+d.getDate()+'. '+MG[d.getMonth()]+(es.length?', '+es.length+' v kalendáři':'')+'"><span>'+d.getDate()+'</span></button><div class="kev">'+es.map(e=>'<button class="ke '+e.k+'" data-ev="'+c.id+'|'+e.ix+'">'+((e.k==='done'||e.k==='plan')&&e.i&&e.i.thumb?'<img src="'+esc(e.i.thumb)+'" alt="">':'<i></i>')+'<span>'+esc(e.t)+'</span></button>').join('')+'</div><div class="kdots">'+es.slice(0,4).map(e=>'<i class="'+e.k+'"></i>').join('')+'</div></div>'}
   const sd=pd(sel),list=by[sel]||[];
   const day='<div class="kday"><h3>'+DNL[sd.getDay()][0].toUpperCase()+DNL[sd.getDay()].slice(1)+' '+sd.getDate()+'. '+MG[sd.getMonth()]+'</h3>'+(list.length?list.map(e=>'<button class="kdi '+e.k+'" data-ev="'+c.id+'|'+e.ix+'">'+((e.k==='done'||e.k==='plan')&&e.i&&e.i.thumb?'<img src="'+esc(e.i.thumb)+'" alt="">':'<span class="ph">'+(e.k==='shoot'?'Natáčení':e.k==='plan'?'V plánu':'')+'</span>')+'<span class="grow"><b>'+esc(e.t)+'</b><span class="t2">'+esc(e.sub||'')+'</span></span>'+(evTotal(e)?'<span class="tot">'+fmt(evTotal(e))+'</span>':'')+'</button>').join(''):'<p class="t2">Tenhle den nic.</p>')+'</div>';
-  const pm=iso(new Date(y,mo-1,1)).slice(0,7),nm=iso(new Date(y,mo+1,1)).slice(0,7),pub=ev.filter(e=>e.k==='done'&&e.d.slice(0,7)===m).length;
+  const pm=iso(new Date(y,mo-1,1)).slice(0,7),nm=iso(new Date(y,mo+1,1)).slice(0,7),pub=ev.filter(e=>e.k==='done'&&e.d.slice(0,7)===m&&(!e.i||cntI(e.i))).length;
   return'<section class="card kal"><div class="kalh"><div><h2>'+MN[mo][0].toUpperCase()+MN[mo].slice(1)+'<span>'+y+'</span></h2><p class="t2" style="margin-top:4px">'+(pub?pub+' '+(pub===1?'příspěvek vyšel':pub<5?'příspěvky vyšly':'příspěvků vyšlo')+' v '+inMonth(MN[mo]):'Kalendář příspěvků')+'</p></div><div class="kaln"><button data-calm="'+c.id+'|'+pm+'" aria-label="Předchozí měsíc"'+(pm<minM?' disabled':'')+'>‹</button><button data-calm="'+c.id+'|'+iso(TODAY).slice(0,7)+'">Dnes</button><button data-calm="'+c.id+'|'+nm+'" aria-label="Další měsíc"'+(nm>maxM?' disabled':'')+'>›</button></div></div>'+
   '<div class="kalw">'+['Po','Út','St','Čt','Pá','So','Ne'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="kalg">'+cells+'</div>'+day+
   '<div class="kalf"><div class="klg"><span><i class="done"></i>Vyšlo</span><span><i class="plan"></i>V plánu</span><span><i class="shoot"></i>Natáčení</span></div>'+(sh?'<div class="knext">Další natáčení: <b>'+DNL[sh.date.getDay()]+' '+ds(sh.date)+'</b> · '+(sh.status==='ok'?'domluveno':'předběžně')+'</div>':'')+'</div><p class="hint khd" style="margin-top:8px">Najeď na příspěvek a uvidíš detail, kliknutím ho zvětšíš.</p><p class="hint khm" style="margin-top:8px">Ťukni na den a pak na příspěvek, zvětší se i s odkazy.</p></section>'}
@@ -1237,7 +1241,7 @@ function calSection(c,p,sh){const ev=calEvents(c,p,sh),by={};ev.forEach((e,ix)=>
 let ztab='plan',zm='';
 function zoneHead(c){const st=c.stats,m=st&&st.monthName?st.monthName:MN[TODAY.getMonth()];return MOUT+'<div class="in"><svg class="mki" viewBox="0 0 274.5 229.5" aria-hidden="true"><use href="#mk"/></svg><div class="zt"><b>'+esc(c.name)+'</b><span>Klientská zóna · '+esc(m)+' '+TODAY.getFullYear()+'</span></div>'+(D.mode==='client'?'<nav class="znav ztop" aria-label="Zóna">'+zoneNav()+'</nav>':'')+themeBtn()+(c.pic?'<span class="av pic"><img src="'+esc(c.pic)+'" alt="" onerror="this.parentNode.outerHTML=\'<span class=&quot;av&quot;>'+esc(c.ini)+'</span>\'"></span>':avatar(c))+'</div>'}
 const zoneNav=()=>ZNAV.map(([k,l,i])=>'<button data-ztab="'+k+'"'+(ztab===k?' aria-current="page"':'')+'>'+ico(i,2)+l+'</button>').join('');
-function monthArch(c){const by={};c.items.filter(i=>i.s==='vydano'&&i.date).forEach(i=>{const m=String(i.date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(m))return;const o=by[m]=by[m]||{m,n:0,v:0,nets:{},its:[]};o.n++;o.its.push(i);Object.entries(i.views||{}).forEach(([k,v])=>{if(k==='igRaw'||v==null||!NETNAME[k])return;const kk=NK(k);o.nets[kk]=(o.nets[kk]||0)+v;o.v+=v})});return Object.values(by).sort((a,b)=>b.m.localeCompare(a.m))}
+function monthArch(c){const by={};c.items.filter(i=>i.s==='vydano'&&i.date&&cntI(i)).forEach(i=>{const m=String(i.date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(m))return;const o=by[m]=by[m]||{m,n:0,v:0,nets:{},its:[]};o.n++;o.its.push(i);Object.entries(i.views||{}).forEach(([k,v])=>{if(k==='igRaw'||v==null||!NETNAME[k])return;const kk=NK(k);o.nets[kk]=(o.nets[kk]||0)+v;o.v+=v})});return Object.values(by).sort((a,b)=>b.m.localeCompare(a.m))}
 const mName=m=>cap1(MN[+m.slice(5,7)-1])+' '+m.slice(0,4);
 function monthBars(arch){const mx=Math.max(1,...arch.map(m=>m.v)),now=iso(TODAY).slice(0,7);return'<div class="mbars">'+arch.map(m=>'<div><i class="'+(m.m===now?'cur':'')+'" style="height:'+Math.max(4,Math.round(m.v/mx*86))+'px" title="'+esc(mName(m.m)+': '+fmt(m.v))+'"></i><span>'+MNS[+m.m.slice(5,7)-1]+'</span></div>').join('')+'</div>'}
 function monthDetail(c,m){const nets=Object.entries(m.nets).sort((a,b)=>b[1]-a[1]),top=m.its.slice().sort((a,b)=>itemViews(b)-itemViews(a)).slice(0,5);
