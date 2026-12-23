@@ -76,6 +76,42 @@ for c in crm['clients']:
 _wa = crm.get('webAdmin')
 if _wa and re.fullmatch(r'[a-z0-9-]+', _wa.get('slug', '')): KEYS[os.path.join(ROOT, _wa['slug'])] = key(_wa['key'])
 
+# Historie sledujících pro graf v zóně a v CRM: clients[].fol = {from, note, pts: {síť: [[den, počet], …]}}.
+# Každý běh spojí historii z CRM a ze zóny a přidá dnešní stav ze stats.nets[].followers. Bod se přidá, když se číslo
+# od posledního bodu změnilo, nebo když má síť folAt = den, kdy bylo číslo opravdu přečtené ze sítě.
+# Doplněná historie se zapíše zpátky do <crm_data.json>, aby ji artefakt CRM měl taky.
+FOLN = 0
+def day_ok(x): return isinstance(x, str) and re.fullmatch(r'\d{4}-\d\d-\d\d', x)
+def slim(p): return [x for i, x in enumerate(p) if not (0 < i < len(p) - 1 and p[i - 1][1] == x[1] == p[i + 1][1])]
+def merge_fol(c, zd, k):
+    global FOLN
+    f = c.get('fol') if isinstance(c.get('fol'), dict) else None; old = None
+    try:
+        b = open(os.path.join(zd, 'data.enc'), 'rb').read(); old = json.loads(dec(k, b))['clients'][0].get('fol')
+    except Exception: pass
+    pts = {}
+    for src in (old, f):  # CRM má přednost před zónou
+        for n, a in ((src or {}).get('pts') or {}).items():
+            for x in a or []:
+                if len(x) == 2 and day_ok(x[0]) and isinstance(x[1], (int, float)): pts.setdefault(n, {})[x[0]] = x[1]
+    today = datetime.datetime.now(datetime.timezone.utc).astimezone(TZ).strftime('%Y-%m-%d')
+    for n in (c.get('stats') or {}).get('nets') or []:
+        v, at = n.get('followers'), n.get('folAt'); p = pts.setdefault(n.get('k'), {})
+        if not isinstance(v, (int, float)): continue
+        last = max(p) if p else None
+        read = day_ok(at) and at <= today and (last is None or at > last)
+        if last is None or p[last] != v: p[at if read else max(today, last or today)] = v
+        elif read: p[at] = v
+    pts = {n: slim([[d2, p[d2]] for d2 in sorted(p)]) for n, p in pts.items() if p}
+    if not pts: return
+    base = f or old or {}; new = {'from': base.get('from') or min(p[0][0] for p in pts.values()), 'pts': pts}
+    if base.get('note'): new['note'] = base['note']
+    if new != f: FOLN += 1
+    c['fol'] = new
+try:
+    from zoneinfo import ZoneInfo; TZ = ZoneInfo('Europe/Prague')
+except Exception: TZ = datetime.timezone(datetime.timedelta(hours=1))
+
 done = []
 for c in crm['clients']:
     w = c.get('web')
@@ -91,7 +127,8 @@ for c in crm['clients']:
     for f in ('web', 'zoneUrl', 'zoneUrlClaude', 'refBy', 'refActive', 'refEnd', 'statsMc', 'note', 'drive', 'mats'): d['clients'][0].pop(f, None)
     for f in ('slots', 'filmPW', 'scope'):  # rozvrh vydávání je v zóně vždy stejný jako v CRM
         if c.get(f) is not None: d['clients'][0][f] = c[f]
-    for f in ('pic', 'vy'):  # z CRM (kontrola je do dat zóny dávat nemusí)
+    merge_fol(c, zd, k)
+    for f in ('pic', 'vy', 'fol'):  # z CRM (kontrola je do dat zóny dávat nemusí)
         if c.get(f) is not None: d['clients'][0][f] = c[f]
     # pauza klienta jde do zóny vždy podle CRM (bez interní poznámky); zrušená v CRM = zrušená i v zóně
     if isinstance(c.get('pause'), dict): d['clients'][0]['pause'] = {k: v for k, v in c['pause'].items() if k in ('from', 'to')}
@@ -128,6 +165,9 @@ for c in crm['clients']:
         za['at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         open(ap, 'wb').write(enc(k, json.dumps(za, ensure_ascii=False).encode()))
     done.append(slug)
+if FOLN:
+    json.dump(crm, open(argv[0], 'w'), ensure_ascii=False)
+    print('SLEDUJÍCÍ: doplněná historie u', FOLN, 'klientů, zapsáno do', argv[0], '– do artefaktu CRM nahraj tenhle soubor')
 wa = crm.get('webAdmin')
 if wa and re.fullmatch(r'[a-z0-9-]+', wa.get('slug', '')) and os.path.exists(os.path.join(ROOT, wa['slug'], 'index.html')):
     ad = os.path.join(ROOT, wa['slug']); k = key(wa['key'])
