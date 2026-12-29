@@ -146,7 +146,7 @@ for c in d['clients']:
     new = [{'c': s['c'], 'date': s['date'], 'status': 'navrh', 'note': '', 'time': '', 'from': '', 'u': ''} for s in r['shoot'] if s['c'] == c['id'] and c['id'] not in (z.get('noShoot') or [])]
     if [(x['c'], x['date']) for x in zz.get('shootNext') or []] != [(x['c'], x['date']) for x in new]: print('  natáčení v zóně', c['id'], [x['date'] for x in zz.get('shootNext') or []], '->', [x['date'] for x in new]); zz['shootNext'] = new
     os.makedirs(os.path.join(ZD, c['id'])); json.dump(zz, open(os.path.join(ZD, c['id'], 'data.json'), 'w'), ensure_ascii=False)
-u = subprocess.run([sys.executable, os.path.join(REPO, 'tools', 'update.py'), OUT, ZD, THUMBS] + (['--edits', EDITS] if EDITS else []), capture_output=True, text=True, cwd=REPO)
+u = subprocess.run([sys.executable, os.path.join(REPO, 'tools', 'update.py'), OUT, ZD, THUMBS, '--precteno'] + (['--edits', EDITS] if EDITS else []), capture_output=True, text=True, cwd=REPO)
 print(u.stdout.strip()); shutil.rmtree(os.path.join(REPO, 'tools', '__pycache__'), ignore_errors=True)
 if u.returncode: sys.exit('CHYBA update.py: ' + u.stderr[-600:])
 

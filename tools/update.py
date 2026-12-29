@@ -11,6 +11,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[1:]; edits_f = None
+VERIFIED = '--precteno' in argv  # tools/kontrola.py: sledující jsou z tohohle běhu přečtené přímo z profilů, pojistka na ně nesahá
+if VERIFIED: argv.remove('--precteno')
 if '--edits' in argv: i = argv.index('--edits'); edits_f = argv[i + 1]; del argv[i:i + 2]
 crm = json.load(open(argv[0])); zones = argv[1]
 thumbs = argv[2] if len(argv) > 2 else None
@@ -126,7 +128,7 @@ def guard(c, zd, k):
         o = zn.get(n.get('k')) or {}; a, v = o.get('followers'), n.get('followers')
         seen = {x[1] for y in (c, z) for x in (((y.get('fol') or {}).get('pts') or {}).get(n.get('k')) or []) if x[0] < str(o.get('folAt') or '9')}
         old = num(a) and num(v) and (a - v > max(15, a * .03) or (a - v > 5 and v in seen))
-        if num(a) and a and (not num(v) or (old and not n.get('folOk'))):
+        if num(a) and a and (not num(v) or (old and not n.get('folOk') and not (VERIFIED and n.get('folAt') == str(crm.get('today'))))):
             FIXED.append(f"{c['id']} {n.get('k')} sledující {v} -> {a}"); n['followers'] = a; n.pop('folAt', None)
             if o.get('folAt'): n['folAt'] = o['folAt']
             day = n.get('folAt') or ''
