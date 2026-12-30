@@ -63,6 +63,10 @@ for op in ops:
             it['u'] = u; log.append(f"položka {op['item']} → {op['patch'].get('s','')}")
     elif t == 'inv' and op.get('key') and isinstance(op.get('patch'), dict):
         m = d['invMarks'].get(op['key'], {}); m.update({kk: bool(v) for kk, v in op['patch'].items() if kk in ('approved', 'paid')}); m['u'] = u
+        if 'dl' in op['patch']:  # počet stažení na fakturu (Suna, bill.perf)
+            dl = op['patch']['dl']
+            if isinstance(dl, (int, float)) and not isinstance(dl, bool) and dl >= 0: m['dl'] = int(dl)
+            else: m.pop('dl', None)
         d['invMarks'][op['key']] = m; log.append(f"faktura {op['key']} {op['patch']}")
     done.append(op.get('id'))
     os.remove(op['_file'])
