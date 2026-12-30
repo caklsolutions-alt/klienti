@@ -142,7 +142,7 @@ for c in d['clients']:
     b = open(os.path.join(REPO, c['web']['slug'], 'data.enc'), 'rb').read(); zz = json.loads(AESGCM(K(c['web']['key'])).decrypt(b[:12], b[12:], None)); zc = zz['clients'][0]
     zi = [i['id'] for i in zc['items']]; hidden = {i['id'] for i in O[c['id']]['items']} - set(zi); B = {i['id']: i for i in c['items']}
     zc['items'] = [keep(B[i['id']]) if i['id'] in B else i for i in zc['items']] + [keep(B[x]) for x in B if x not in zi and x not in hidden]
-    zc['stats'] = c['stats']; zz['today'] = TD; zz['check'] = {'at': AT, 'items': []}
+    zc['stats'] = c['stats']; zc['bill'] = c['bill']; zz['today'] = TD; zz['check'] = {'at': AT, 'items': []}
     new = [{'c': s['c'], 'date': s['date'], 'status': 'navrh', 'note': '', 'time': '', 'from': '', 'u': ''} for s in r['shoot'] if s['c'] == c['id'] and c['id'] not in (z.get('noShoot') or [])]
     if [(x['c'], x['date']) for x in zz.get('shootNext') or []] != [(x['c'], x['date']) for x in new]: print('  natáčení v zóně', c['id'], [x['date'] for x in zz.get('shootNext') or []], '->', [x['date'] for x in new]); zz['shootNext'] = new
     os.makedirs(os.path.join(ZD, c['id'])); json.dump(zz, open(os.path.join(ZD, c['id'], 'data.json'), 'w'), ensure_ascii=False)

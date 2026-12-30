@@ -193,6 +193,18 @@ for c in crm['clients']:
     for f in ('web', 'zoneUrl', 'zoneUrlClaude', 'refBy', 'refActive', 'refEnd', 'statsMc', 'note', 'drive', 'mats'): d['clients'][0].pop(f, None)
     for f in ('slots', 'filmPW', 'scope'):  # rozvrh vydávání je v zóně vždy stejný jako v CRM
         if c.get(f) is not None: d['clients'][0][f] = c[f]
+    # fakturace v zóně je vždy stejná jako v CRM (QR platba, den vystavení, paušál i Sebastiánova ruční úprava částky);
+    # odměna za stažení (bill.perf, Suna): počet stažení z faktury v appce (inv[klíč].dl) se přepíše do bill.dl[měsíc]
+    if isinstance(c.get('bill'), dict):
+        if (c['bill'].get('perf') or {}).get('download'):
+            dl = dict(c['bill'].get('dl') or {})
+            for sr in (crm.get('invMarks') or {}, EDITS.get('inv') or {}):
+                for k3, v3 in sr.items():
+                    if k3.startswith(c['id'] + '|') and isinstance(v3, dict) and isinstance(v3.get('dl'), (int, float)) and not isinstance(v3['dl'], bool): dl[k3.split('|')[1]] = int(v3['dl'])
+            if dl: c['bill']['dl'] = dl
+        zb = dict(c['bill']); am = ((EDITS.get('bill') or {}).get(c['id']) or {}).get('amount')
+        if isinstance(am, (int, float)): zb['amount'] = am
+        d['clients'][0]['bill'] = zb
     guard(c, zd, k); apply_guard(c, d['clients'][0])
     merge_fol(c, zd, k)
     for f in ('pic', 'vy', 'fol'):  # z CRM (kontrola je do dat zóny dávat nemusí)
