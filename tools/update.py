@@ -113,21 +113,45 @@ def merge_fol(c, zd, k):
 # Pojistka proti starým číslům (28. 12. 2026: kontrola vrátila Lukášovi na TikTok 4 199 místo 5 044).
 # Srovná data z CRM s tím, co je teď v zóně na webu:
 #  - sledující: skok dolů o víc než 3 % (a víc než 15), nebo návrat na číslo, které tu už jednou bylo = opsané staré číslo, zůstane poslední správné
+#    totéž platí pro číslo bez folAt nebo se starším folAt, než má zóna (Suna 376 místo 366): číslo bez dne přečtení se nebere;
 #    (opravdový propad potvrď polem folOk: true u sítě);
 #  - počítadla zhlédnutí u vydaných příspěvků nikdy neklesají, nižší číslo se nahradí vyšším;
 #  - Instagram = igRaw minus Facebook; měsíční součty se vždy spočítají z položek a minulý měsíc je zmrazený.
 MES = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']
 FIXED = []
 def num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
+# Součty za měsíc (stats.nets[].views/posts) se VŽDY počítají z vydaných položek za skutečný měsíc v Praze, ať je v datech cokoli.
+# 1. 1. 2027 zůstala Zdeňkovi a Suně v lednu prosincová čísla a byly v nich i cizí reely (54 712 na Instagramu místo 13 000).
+def month_stats(c):
+    st = c.get('stats') or {}
+    if st.get('kind') != 'reels': return
+    t = datetime.datetime.now(datetime.timezone.utc).astimezone(TZ); m = t.strftime('%Y-%m'); p = t.replace(day=1) - datetime.timedelta(days=1); pm = p.strftime('%Y-%m')
+    same = st.get('monthName') == MES[t.month - 1]; old = json.dumps(st, sort_keys=True); st.pop('plus', None)
+    V = lambda mm: [i for i in c.get('items') or [] if i.get('s') == 'vydano' and str(i.get('date') or '')[:7] == mm and i.get('views')]
+    now, last = V(m), V(pm)
+    for n in st.get('nets') or []:
+        if not n.get('views'): continue
+        f = n.get('k'); a = [i['views'][f] for i in now if num(i['views'].get(f))]; b = [i['views'][f] for i in last if num(i['views'].get(f))]
+        if last: pv, pp = sum(b), len(b)
+        elif same: pv, pp = (list(n['views']) + [0, 0])[1], (list(n.get('posts') or []) + [0, 0])[1]
+        else: pv = pp = 0
+        q = [sum(a), pv]
+        if q != n['views']: FIXED.append(f"{c['id']} {f} měsíc {st.get('monthName')} {n['views']} -> {MES[t.month - 1]} {q}")
+        n['views'], n['posts'] = q, [len(a), pp]
+    at = str((crm.get('check') or {}).get('at') or '')
+    st.update(monthName=MES[t.month - 1], prevName=MES[p.month - 1], through=int(at[8:10]) if at[:7] == m else t.day, source='Zhlédnutí videí vydaných v daném měsíci podle počítadel přímo na sítích. Čerstvá videa ještě nabírají.')
+    if st.get('top'): st['top'] = [{'t': i.get('t'), 'date': i['date'], 'url': i.get('url') or (i.get('links') or {}).get('ig'), 'views': {f: x for f, x in i['views'].items() if f != 'igRaw'}} for i in sorted(now, key=lambda i: -sum(x for f, x in i['views'].items() if f != 'igRaw' and num(x)))[:5]]
+    if json.dumps(st, sort_keys=True) != old: global MST; MST += 1
+MST = 0
 def guard(c, zd, k):
     try:
         b = open(os.path.join(zd, 'data.enc'), 'rb').read(); z = json.loads(dec(k, b))['clients'][0]
-    except Exception: return
+    except Exception: month_stats(c); return
     n0 = len(FIXED); st, zs = c.get('stats') or {}, z.get('stats') or {}; zn = {n.get('k'): n for n in zs.get('nets') or []}
     for n in st.get('nets') or []:
         o = zn.get(n.get('k')) or {}; a, v = o.get('followers'), n.get('followers')
         seen = {x[1] for y in (c, z) for x in (((y.get('fol') or {}).get('pts') or {}).get(n.get('k')) or []) if x[0] < str(o.get('folAt') or '9')}
-        old = num(a) and num(v) and (a - v > max(15, a * .03) or (a - v > 5 and v in seen))
+        old = num(a) and num(v) and (a - v > max(15, a * .03) or (a - v > 5 and v in seen) or (v != a and day_ok(o.get('folAt')) and not (day_ok(n.get('folAt')) and n['folAt'] >= o['folAt'])))
         if num(a) and a and (not num(v) or (old and not n.get('folOk') and not (VERIFIED and n.get('folAt') == str(crm.get('today'))))):
             FIXED.append(f"{c['id']} {n.get('k')} sledující {v} -> {a}"); n['followers'] = a; n.pop('folAt', None)
             if o.get('folAt'): n['folAt'] = o['folAt']
@@ -142,24 +166,7 @@ def guard(c, zd, k):
         for f in low: v[f] = o[f]
         if num(v.get('igRaw')): v['ig'] = max(0, v['igRaw'] - (v.get('fbo' if 'fbo' in (i.get('links') or {}) else 'fbp') or 0))
         if v != (i.get('views') or {}): i['views'] = v; FIXED.append(f"{c['id']} {i['id']} zhlédnutí {','.join(low) or 'ig'}")
-    m = str(crm.get('today') or '')[:7]
-    if st.get('kind') == 'reels' and re.fullmatch(r'\d{4}-\d\d', m) and st.get('monthName') == MES[int(m[5:]) - 1]:
-        if 'plus' not in st and zs.get('plus'): st['plus'] = zs['plus']  # reely mimo položky (Suna před spoluprací)
-        now = [i for i in c.get('items') or [] if i.get('s') == 'vydano' and str(i.get('date') or '')[:7] == m and i.get('views')]
-        pm = f'{int(m[:4]) - 1}-12' if m[5:] == '01' else f'{m[:5]}{int(m[5:]) - 1:02d}'
-        turn = zs.get('monthName') == MES[int(pm[5:]) - 1]  # první běh v novém měsíci: minulý měsíc spočítat z položek a dál už neměnit
-        last = [i for i in c.get('items') or [] if i.get('s') == 'vydano' and str(i.get('date') or '')[:7] == pm and i.get('views')]
-        for n in st.get('nets') or []:
-            f = n.get('k'); a = [i['views'][f] for i in now if num(i['views'].get(f))]; e = ((st.get('plus') or {}).get(m) or {}).get(f) or [0, 0]
-            new = [sum(a) + e[0], len(a) + e[1]]; o = zn.get(f) or {}
-            same = zs.get('monthName') == st['monthName'] and len(o.get('views') or []) > 1 and len(o.get('posts') or []) > 1
-            b2 = [i['views'][f] for i in last if num(i['views'].get(f))]; e2 = ((st.get('plus') or {}).get(pm) or {}).get(f) or [0, 0]; pv = {'views': sum(b2) + e2[0], 'posts': len(b2) + e2[1]}
-            for fld, x in (('views', new[0]), ('posts', new[1])):
-                q = list(n.get(fld) or [0, 0]) + [0, 0]; q = [x, o[fld][1] if same else (pv[fld] if turn else q[1])]
-                if q != n.get(fld): FIXED.append(f"{c['id']} {f} {fld} {n.get(fld)} -> {q}"); n[fld] = q
-        if zs.get('top') and not st.get('top'): st['top'] = zs['top']
-        if st.get('top'):
-            st['top'] = [{'t': i.get('t'), 'date': i['date'], 'url': i.get('url') or (i.get('links') or {}).get('ig'), 'views': {f: x for f, x in i['views'].items() if f != 'igRaw'}} for i in sorted(now, key=lambda i: -sum(x for f, x in i['views'].items() if f != 'igRaw' and num(x)))]
+    month_stats(c)
     # poslední denní snímek (snap) srovnat se stejnými čísly
     days = sorted(x for x in crm.get('snap') or {} if day_ok(x))
     s = (crm['snap'][days[-1]].get(c['id']) if days else None)
@@ -245,7 +252,7 @@ for c in crm['clients']:
         open(ap, 'wb').write(enc(k, json.dumps(za, ensure_ascii=False).encode()))
     done.append(slug)
 if FIXED: print('POZOR, vrácená stará nebo nesedící čísla opravena:', '; '.join(FIXED))
-if FOLN or FIXED:
+if FOLN or FIXED or MST:
     json.dump(crm, open(argv[0], 'w'), ensure_ascii=False)
     print('SLEDUJÍCÍ: doplněná historie u', FOLN, 'klientů, opravy', len(FIXED), '– zapsáno do', argv[0], '– do artefaktu CRM nahraj tenhle soubor')
 wa = crm.get('webAdmin')

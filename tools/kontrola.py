@@ -87,17 +87,16 @@ for c in C.values():
         n['followers'], n['folAt'] = v, TD
         if isinstance(r, str) and re.search(r'tis|mil|K|M', r) and n['k'] != 'ig': n['approx'] = True
         P = c.setdefault('fol', {}).setdefault('pts', {}).setdefault(n['k'], []); P[:] = [q for q in P if q[0] < TD] + [[TD, v]]
-    m = TD[:7]
-    if st.get('kind') == 'reels' and st.get('monthName') != MES[int(m[5:]) - 1]:  # nový měsíc
-        st['prevName'], st['monthName'] = st.get('monthName'), MES[int(m[5:]) - 1]
-        for n in st['nets']: n['views'] = [0, (n.get('views') or [0])[0]]; n['posts'] = [0, (n.get('posts') or [0])[0]]
-    if st: st['through'] = now.day
-    if st.get('source'): st['source'] = re.sub(r'stav k \d+\. \d+\.', f'stav k {now.day}. {now.month}.', st['source'])
-    dec = [i for i in c['items'] if i['s'] == 'vydano' and (i.get('date') or '')[:7] == m and i.get('views')]
+    # součty měsíce: jen naše vydané položky, tenhle a minulý měsíc (stejně to počítá appka i tools/update.py)
+    if st.get('kind') != 'reels': continue
+    pv = now.replace(day=1) - datetime.timedelta(days=1); same = st.get('monthName') == MES[now.month - 1]; st.pop('plus', None)
+    cur, last = ([i for i in c['items'] if i['s'] == 'vydano' and (i.get('date') or '')[:7] == x and i.get('views')] for x in (TD[:7], pv.strftime('%Y-%m')))
     for n in st.get('nets') or []:
-        a = [i['views'][n['k']] for i in dec if n['k'] in i['views']]; e = ((st.get('plus') or {}).get(m) or {}).get(n['k']) or [0, 0]
-        n['views'] = [sum(a) + e[0]] + list(n.get('views') or [0, 0])[1:]; n['posts'] = [len(a) + e[1]] + list(n.get('posts') or [0, 0])[1:]
-    if 'top' in st: st['top'] = [{'t': i['t'], 'date': i['date'], 'url': i.get('url') or (i.get('links') or {}).get('ig'), 'views': {k: v for k, v in i['views'].items() if k != 'igRaw'}} for i in sorted(dec, key=lambda i: -sum(v for k, v in i['views'].items() if k != 'igRaw'))]
+        if not n.get('views'): continue
+        a, b = ([i['views'][n['k']] for i in y if isinstance(i['views'].get(n['k']), (int, float))] for y in (cur, last))
+        keep = ([*n['views'], 0, 0][1], [*(n.get('posts') or []), 0, 0][1]) if same else (0, 0)
+        n['views'], n['posts'] = [sum(a), sum(b) if last else keep[0]], [len(a), len(b) if last else keep[1]]
+    st.update(monthName=MES[now.month - 1], prevName=MES[pv.month - 1], through=now.day)
 
 # 4. denní snímek
 snap = d.setdefault('snap', {}); days = sorted(k for k in snap if re.fullmatch(r'\d{4}-\d\d-\d\d', k))
